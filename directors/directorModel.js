@@ -7,6 +7,17 @@ const directorSchema = new mongoose.Schema(
       required: [true, "Director name is required"],
       trim: true,
     },
+    email: {
+      type: String,
+      required: [true, "Email is required"],
+      unique: true,
+      trim: true,
+      lowercase: true,
+    },
+    password: {
+      type: String,
+      required: [true, "Password is required"],
+    },
     nationality: {
       type: String,
       trim: true,

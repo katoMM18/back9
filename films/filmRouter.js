@@ -4,6 +4,7 @@ const Director = require("../directors/directorModel");
 const { filmSchema } = require("../validations/filmValidation");
 const validateRequest = require("../middlewares/validateRequest");
 const validateDirectorHeader = require("../middlewares/validateDirectorHeader");
+const isAuth = require("../middlewares/isAuth");
 
 const filmRouter = express.Router();
 
@@ -64,19 +65,11 @@ filmRouter.get("/:id", async (req, res) => {
 });
 filmRouter.post(
   "/",
-  validateDirectorHeader,
+  isAuth,
   validateRequest(filmSchema),
   async (req, res) => {
     try {
-      const directorId = req.headers["director-id"];
-
-      const director = await Director.findById(directorId);
-      if (!director) {
-        return res.status(404).json({
-          success: false,
-          message: "Director not found with the provided id",
-        });
-      }
+      const directorId = req.user._id;
 
       const film = await Film.create({
         ...req.body,
@@ -96,7 +89,7 @@ filmRouter.post(
   },
 );
 
-filmRouter.put("/:id", async (req, res) => {
+filmRouter.put("/:id", isAuth, async (req, res) => {
   try {
     const { title, genre, releaseYear, rating, director } = req.body;
     let updateData = { title, genre, releaseYear, rating };
@@ -104,6 +97,13 @@ filmRouter.put("/:id", async (req, res) => {
     const film = await Film.findById(req.params.id);
     if (!film) {
       return res.status(404).json({ success: false, message: "Film not found" });
+    }
+
+    if (film.director.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only update your own films",
+      });
     }
 
     if (director) {
@@ -142,15 +142,24 @@ filmRouter.put("/:id", async (req, res) => {
   }
 });
 
-filmRouter.delete("/:id", async (req, res) => {
+filmRouter.delete("/:id", isAuth, async (req, res) => {
   try {
-    const film = await Film.findByIdAndDelete(req.params.id);
+    const film = await Film.findById(req.params.id);
 
     if (!film) {
       return res
         .status(404)
         .json({ success: false, message: "Film not found" });
     }
+
+    if (film.director.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete your own films",
+      });
+    }
+
+    await Film.findByIdAndDelete(req.params.id);
 
     await Director.findByIdAndUpdate(film.director, {
       $pull: { films: film._id },
